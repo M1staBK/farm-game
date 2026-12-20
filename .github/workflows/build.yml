@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,3 +39,15 @@ jobs:
         with:
           name: AlienFarmPals-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish release with the APK
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk AlienFarmPals.apk
+          gh release create "v1.${{ github.run_number }}" AlienFarmPals.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Alien Farm Pals v1.${{ github.run_number }}" \
+            --notes "Debug APK build #${{ github.run_number }}. Download AlienFarmPals.apk below."
