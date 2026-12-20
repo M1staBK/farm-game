@@ -358,16 +358,88 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawPaple(cv: Canvas, x: Float, y: Float, s: Float) {
-        stroke.color = Color.parseColor("#8E4FD8"); stroke.strokeWidth = s * 0.14f
-        cv.drawLine(x, y - s * 1.6f, x, y - s * 2.2f, stroke)
-        fill.color = Color.parseColor("#A56CF0")
-        cv.drawOval(RectF(x + s * 0.02f, y - s * 2.5f, x + s * 0.65f, y - s * 2.0f), fill)
-        cv.drawOval(RectF(x - s * 0.65f, y - s * 2.5f, x - s * 0.02f, y - s * 2.0f), fill)
-        fill.color = Color.parseColor("#2FA6F0")
-        cv.drawOval(RectF(x - s * 1.0f, y - s * 2.0f, x + s * 1.0f, y), fill)
-        fill.color = Color.parseColor("#7FDBFF"); fill.alpha = 150
-        cv.drawOval(RectF(x - s * 0.7f, y - s * 1.8f, x - s * 0.2f, y - s * 1.0f), fill)
+        // curling leaf: base -> tip bent through (qx,qy); k = curl direction (+1/-1)
+        fun leaf(bx: Float, by: Float, tx: Float, ty: Float, qx: Float, qy: Float, wd: Float, k: Float, col: String, vein: String) {
+            val ex = tx - bx
+            val ey = ty - by
+            val el = kotlin.math.sqrt(ex * ex + ey * ey).coerceAtLeast(0.001f)
+            val nx = -ey / el * wd
+            val ny = ex / el * wd
+            path.reset()
+            path.moveTo(bx, by)
+            path.quadTo(qx + nx, qy + ny, tx, ty)
+            path.quadTo(qx - nx, qy - ny, bx, by)
+            path.close()
+            fill.color = Color.parseColor(col); cv.drawPath(path, fill)
+            stroke.strokeCap = Paint.Cap.ROUND
+            path.reset(); path.moveTo(bx, by); path.quadTo(qx, qy, tx, ty)
+            stroke.color = Color.parseColor(vein); stroke.strokeWidth = s * 0.06f; cv.drawPath(path, stroke)
+            var ddx = tx - qx
+            var ddy = ty - qy
+            val dl = kotlin.math.sqrt(ddx * ddx + ddy * ddy).coerceAtLeast(0.001f)
+            ddx /= dl; ddy /= dl
+            val px = -ddy * k
+            val py = ddx * k
+            path.reset()
+            path.moveTo(tx, ty)
+            path.cubicTo(tx + ddx * s * 0.3f, ty + ddy * s * 0.3f,
+                tx + ddx * s * 0.35f + px * s * 0.4f, ty + ddy * s * 0.35f + py * s * 0.4f,
+                tx + ddx * s * 0.1f + px * s * 0.33f, ty + ddy * s * 0.1f + py * s * 0.33f)
+            stroke.color = Color.parseColor(col); stroke.strokeWidth = s * 0.15f
+            cv.drawPath(path, stroke)
+            stroke.strokeCap = Paint.Cap.BUTT
+        }
+
+        // apple body with a dimple on top and a small notch at the bottom
+        path.reset()
+        path.moveTo(x, y - s * 1.7f)
+        path.cubicTo(x + s * 0.35f, y - s * 1.98f, x + s * 1.05f, y - s * 1.85f, x + s * 1.05f, y - s * 1.0f)
+        path.cubicTo(x + s * 1.05f, y - s * 0.35f, x + s * 0.55f, y, x + s * 0.12f, y - s * 0.05f)
+        path.quadTo(x, y - s * 0.12f, x - s * 0.12f, y - s * 0.05f)
+        path.cubicTo(x - s * 0.55f, y, x - s * 1.05f, y - s * 0.35f, x - s * 1.05f, y - s * 1.0f)
+        path.cubicTo(x - s * 1.05f, y - s * 1.85f, x - s * 0.35f, y - s * 1.98f, x, y - s * 1.7f)
+        path.close()
+        fill.shader = android.graphics.LinearGradient(
+            x, y - s * 1.95f, x, y,
+            intArrayOf(Color.parseColor("#6CE0FF"), Color.parseColor("#2FA0F0"), Color.parseColor("#6C46E0")),
+            floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP
+        )
+        cv.drawPath(path, fill)
+        fill.shader = null
+
+        // galaxy sparkles
+        val sp = floatArrayOf(-0.6f, -1.2f, -0.3f, -0.8f, 0.1f, -0.55f, 0.5f, -0.9f, -0.7f, -0.5f, 0.3f, -0.25f,
+            -0.2f, -0.12f, 0.7f, -0.45f, 0.0f, -1.4f, -0.45f, -1.55f, 0.65f, -1.4f, -0.55f, -0.25f)
+        for (i in sp.indices step 2) {
+            fill.color = if ((i / 2) % 2 == 0) Color.WHITE else Color.parseColor("#9FF0FF")
+            fill.alpha = 210
+            cv.drawCircle(x + sp[i] * s, y + sp[i + 1] * s, s * (0.025f + 0.012f * ((i / 2) % 3)), fill)
+        }
+        // glossy highlights
+        fill.color = Color.WHITE
+        fill.alpha = 190
+        cv.drawOval(RectF(x + s * 0.28f, y - s * 1.5f, x + s * 0.72f, y - s * 1.22f), fill)
+        fill.alpha = 150
+        cv.drawOval(RectF(x - s * 0.62f, y - s * 1.58f, x - s * 0.36f, y - s * 1.4f), fill)
+        fill.alpha = 90
+        cv.drawOval(RectF(x - s * 0.95f, y - s * 1.2f, x - s * 0.8f, y - s * 0.6f), fill)
         fill.alpha = 255
+
+        // thick stem ending in a curl
+        stroke.strokeCap = Paint.Cap.ROUND
+        path.reset()
+        path.moveTo(x, y - s * 1.6f)
+        path.cubicTo(x - s * 0.05f, y - s * 2.0f, x + s * 0.25f, y - s * 2.25f, x + s * 0.2f, y - s * 2.5f)
+        path.cubicTo(x + s * 0.15f, y - s * 2.75f, x - s * 0.18f, y - s * 2.7f, x - s * 0.1f, y - s * 2.5f)
+        stroke.color = Color.parseColor("#7A2FD0"); stroke.strokeWidth = s * 0.22f; cv.drawPath(path, stroke)
+        stroke.color = Color.parseColor("#B070F0"); stroke.strokeWidth = s * 0.07f; cv.drawPath(path, stroke)
+        stroke.strokeCap = Paint.Cap.BUTT
+
+        // two big curled leaves
+        val bx = x + s * 0.03f
+        val by = y - s * 2.0f
+        leaf(bx, by, bx - s * 1.05f, by - s * 0.1f, bx - s * 0.55f, by - s * 0.65f, s * 0.3f, 1f, "#A24DEB", "#D68CFF")
+        leaf(bx, by, bx + s * 1.05f, by + s * 0.1f, bx + s * 0.6f, by - s * 0.6f, s * 0.28f, -1f, "#9A3FE6", "#D68CFF")
     }
 
     private fun drawNamog(cv: Canvas, x: Float, y: Float, s: Float) {
@@ -477,19 +549,93 @@ class GameView(context: Context) : View(context) {
     }
 
     private fun drawTarroc(cv: Canvas, x: Float, y: Float, s: Float) {
-        fun crystal(cx: Float, base: Float, hh: Float, ww: Float, col: String) {
-            path.reset()
-            path.moveTo(cx, base - hh); path.lineTo(cx + ww, base - hh * 0.7f); path.lineTo(cx + ww * 0.8f, base)
-            path.lineTo(cx - ww * 0.8f, base); path.lineTo(cx - ww, base - hh * 0.7f); path.close()
-            fill.color = Color.parseColor(col); cv.drawPath(path, fill)
+        val bx = x
+        val by = y - s * 1.85f
+
+        // fern-like stalk: thin curved stem with pairs of leaflets, tip (tx,ty), bend (qx,qy)
+        fun stalk(tx: Float, ty: Float, qx: Float, qy: Float, w: Float, pairs: Int) {
+            path.reset(); path.moveTo(bx, by); path.quadTo(qx, qy, tx, ty)
+            stroke.strokeCap = Paint.Cap.ROUND
+            stroke.color = Color.parseColor("#1D8C8C"); stroke.strokeWidth = s * w
+            cv.drawPath(path, stroke)
+            stroke.strokeCap = Paint.Cap.BUTT
+            for (i in 1..pairs) {
+                val t = 0.3f + 0.7f * i / pairs
+                val u = 1f - t
+                val px = u * u * bx + 2f * u * t * qx + t * t * tx
+                val py = u * u * by + 2f * u * t * qy + t * t * ty
+                val dx = 2f * u * (qx - bx) + 2f * t * (tx - qx)
+                val dy = 2f * u * (qy - by) + 2f * t * (ty - qy)
+                val ang = kotlin.math.atan2(dy, dx) * 57.29578f
+                val size = s * (0.34f - 0.12f * t)
+                for (side in -1..1 step 2) {
+                    cv.save()
+                    cv.translate(px, py)
+                    cv.rotate(ang + side * 50f)
+                    fill.color = Color.parseColor(if ((i + side) % 2 == 0) "#52C9C2" else "#36B0AB")
+                    cv.drawOval(RectF(0f, -size * 0.24f, size, size * 0.24f), fill)
+                    cv.restore()
+                }
+            }
+            val ang = kotlin.math.atan2(ty - qy, tx - qx) * 57.29578f
+            cv.save()
+            cv.translate(tx, ty)
+            cv.rotate(ang)
+            fill.color = Color.parseColor("#6FE0D8")
+            cv.drawOval(RectF(-s * 0.1f, -s * 0.09f, s * 0.3f, s * 0.09f), fill)
+            cv.restore()
         }
-        crystal(x - s * 0.8f, y, s * 1.2f, s * 0.35f, "#FF8FE0")
-        crystal(x + s * 0.8f, y, s * 1.1f, s * 0.33f, "#FF8FE0")
-        crystal(x, y, s * 2.1f, s * 0.55f, "#FF4FC8")
-        fill.color = Color.parseColor("#FFC2F0"); fill.alpha = 150
-        cv.drawRect(x - s * 0.25f, y - s * 1.6f, x - s * 0.1f, y - s * 0.3f, fill); fill.alpha = 255
-        stroke.color = Color.parseColor("#3FE6C0"); stroke.strokeWidth = s * 0.09f
-        for (i in -2..2) cv.drawLine(x, y - s * 2.1f, x + i * s * 0.28f, y - s * 2.8f, stroke)
+
+        // 1) teal leaves, drawn first so the crown of the body overlaps their bases
+        stalk(bx - s * 1.15f, by + s * 0.1f, bx - s * 0.6f, by - s * 0.7f, 0.11f, 4)
+        stalk(bx + s * 0.95f, by - s * 0.45f, bx + s * 0.55f, by - s * 0.8f, 0.11f, 4)
+        stalk(bx - s * 0.55f, by - s * 1.05f, bx - s * 0.35f, by - s * 0.55f, 0.11f, 4)
+        stalk(bx + s * 0.35f, by - s * 1.15f, bx + s * 0.05f, by - s * 0.65f, 0.12f, 5)
+
+        // 2) crystal carrot body
+        val body = android.graphics.Path()
+        body.moveTo(x - s * 0.7f, y - s * 1.95f)
+        body.quadTo(x, y - s * 2.1f, x + s * 0.7f, y - s * 1.95f)
+        body.cubicTo(x + s * 0.95f, y - s * 1.7f, x + s * 0.9f, y - s * 1.0f, x + s * 0.45f, y - s * 0.45f)
+        body.quadTo(x + s * 0.15f, y - s * 0.1f, x, y)
+        body.quadTo(x - s * 0.15f, y - s * 0.1f, x - s * 0.45f, y - s * 0.45f)
+        body.cubicTo(x - s * 0.9f, y - s * 1.0f, x - s * 0.95f, y - s * 1.7f, x - s * 0.7f, y - s * 1.95f)
+        body.close()
+        fill.shader = android.graphics.LinearGradient(
+            x - s, y, x + s, y,
+            intArrayOf(Color.parseColor("#E83CC8"), Color.parseColor("#FF6AE6"), Color.parseColor("#C026B0")),
+            floatArrayOf(0f, 0.5f, 1f), android.graphics.Shader.TileMode.CLAMP
+        )
+        cv.drawPath(body, fill)
+        fill.shader = null
+
+        // 3) crystal facets clipped to the body
+        fun poly(pts: FloatArray, col: String, alpha: Int) {
+            path.reset()
+            path.moveTo(x + pts[0] * s, y + pts[1] * s)
+            for (i in 2 until pts.size step 2) path.lineTo(x + pts[i] * s, y + pts[i + 1] * s)
+            path.close()
+            fill.color = Color.parseColor(col); fill.alpha = alpha
+            cv.drawPath(path, fill)
+            fill.alpha = 255
+            stroke.color = Color.parseColor("#FFE3FA"); stroke.strokeWidth = s * 0.035f
+            stroke.alpha = 190
+            cv.drawPath(path, stroke)
+            stroke.alpha = 255
+        }
+        cv.save()
+        cv.clipPath(body)
+        poly(floatArrayOf(-1f, -2.1f, -0.2f, -1.3f, -1f, -0.9f), "#FFFFFF", 70)
+        poly(floatArrayOf(-0.2f, -1.3f, 0.5f, -2.1f, 1f, -2.1f, 1f, -1.1f), "#B01E9C", 90)
+        poly(floatArrayOf(-0.2f, -1.3f, 1f, -1.1f, 0.3f, -0.5f), "#FF9AF0", 120)
+        poly(floatArrayOf(-1f, -0.9f, -0.2f, -1.3f, 0.3f, -0.5f, -0.4f, -0.3f), "#B01E9C", 80)
+        poly(floatArrayOf(0.3f, -0.5f, 1f, -1.1f, 0.2f, 0.05f), "#FFFFFF", 60)
+        poly(floatArrayOf(-0.4f, -0.3f, 0.3f, -0.5f, 0f, 0.05f), "#8A1480", 100)
+        // soft shine on the left edge
+        fill.color = Color.WHITE; fill.alpha = 70
+        cv.drawOval(RectF(x - s * 0.82f, y - s * 1.75f, x - s * 0.6f, y - s * 0.95f), fill)
+        fill.alpha = 255
+        cv.restore()
     }
 
     private fun drawMotato(cv: Canvas, x: Float, y: Float, s: Float) {
